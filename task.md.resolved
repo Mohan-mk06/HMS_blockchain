@@ -1,0 +1,260 @@
+# Patient-Controlled Healthcare System – Task Checklist
+
+## Phase 0: Planning
+- [x] Understand all role specifications (Patient, Doctor, Lab, Insurance, Admin, Government)
+- [x] Clarify authentication, wallet, blockchain, IPFS, and access control requirements
+- [x] Finalize technical stack decisions
+- [x] Generate project structure and implementation plan
+
+---
+
+## Phase 1: Project Scaffold & Shared Infrastructure
+- [x] Initialize Vite + React frontend project
+- [x] Initialize Node.js + Express backend project
+- [x] Set up MongoDB connection (local)
+- [x] Configure environment variables (.env files)
+- [x] Set up shadcn/ui + Tailwind in frontend
+- [x] Create shared folder structure (frontend + backend)
+- [x] Set up JWT authentication middleware
+- [x] Set up RBAC middleware (role-based access control)
+- [x] Set up ethers.js in backend for blockchain interactions
+- [x] Set up Pinata SDK in backend for IPFS uploads
+
+---
+
+## Phase 2: Smart Contracts (Solidity – Remix IDE)
+- [x] Write IdentityContract
+- [x] Write MedicalRecordContract
+- [x] Write AccessControlContract
+- [x] Write EmergencyAccessContract
+- [x] Write ClaimAuditContract
+- [ ] Deploy all contracts to Remix VM (local)
+- [x] Export ABI + contract addresses to backend config
+
+---
+
+## Phase 3: Database Models (MongoDB + Mongoose)
+- [x] User model (shared base for all roles)
+- [x] Patient model (DHID, profile, custodial wallet)
+- [x] Doctor model (license, specialization, hospitals, availability)
+- [x] Lab model (lab type, license)
+- [x] Insurance model (company info)
+- [x] Admin model (merged into User model)
+- [x] Government model
+- [x] Appointment model
+- [x] MedicalRecord model (fileCID, encryptedKey, fileHash)
+- [x] AccessRequest model
+- [x] LabOrder model
+- [x] InsuranceClaim model
+- [x] HealthCamp model
+- [x] MedicineDistribution model
+- [x] Notification model
+- [x] EmergencyAccessLog model
+- [x] AuditLog model
+
+---
+
+## Phase 4: Backend APIs
+
+### Auth
+- [x] POST /auth/register (all roles)
+- [x] POST /auth/login
+- [x] POST /auth/connect-wallet
+
+### Patient APIs
+- [x] GET /patient/profile
+- [x] GET /patient/health-summary
+- [x] GET /patient/records
+- [x] GET /patient/appointments
+- [x] POST /patient/appointments
+- [x] PATCH /patient/appointments/:id
+- [x] GET /patient/access-requests
+- [x] PATCH /patient/access-requests/:id/respond
+- [x] GET /patient/lab-orders
+- [x] PATCH /patient/lab-orders/:id/select-lab
+- [x] GET /patient/insurance-claims
+- [x] POST /patient/insurance-claims
+- [x] GET /patient/notifications
+- [x] PATCH /patient/notifications/:id/read
+- [x] GET /patient/health-camps
+- [x] POST /patient/health-camps/:id/register
+- [x] GET /patient/medicine-confirmations
+- [x] PATCH /patient/medicine-confirmations/:id/respond
+- [x] GET /patient/emergency-logs
+- [x] PATCH /patient/profile (update editable fields)
+
+### Doctor APIs
+- [x] GET /doctor/patients/search?dhid=
+- [x] POST /doctor/access-requests
+- [x] GET /doctor/access-requests
+- [x] POST /doctor/consultations
+- [x] GET /doctor/consultations
+- [x] POST /doctor/lab-orders
+- [x] GET /doctor/lab-orders
+- [x] GET /doctor/lab-results
+- [x] GET /doctor/appointments
+- [x] PATCH /doctor/appointments/:id/status
+- [x] POST /doctor/emergency-access
+- [x] GET /doctor/availability
+- [x] POST /doctor/availability
+
+### Lab APIs
+- [x] GET /lab/orders (incoming)
+- [x] PATCH /lab/orders/:id/accept
+- [x] PATCH /lab/orders/:id/reject
+- [x] PATCH /lab/orders/:id/schedule
+- [x] PATCH /lab/orders/:id/process
+- [x] POST /lab/orders/:id/upload-report
+- [x] GET /lab/reports
+
+### Insurance APIs
+- [x] GET /insurance/claims
+- [x] POST /insurance/access-requests
+- [x] GET /insurance/claims/:id/records
+- [x] PATCH /insurance/claims/:id/decision
+- [x] GET /insurance/analytics
+
+### Admin APIs
+- [x] GET /admin/pending/doctors
+- [x] PATCH /admin/doctors/:id/approve
+- [x] PATCH /admin/doctors/:id/reject
+- [x] GET /admin/pending/labs
+- [x] PATCH /admin/labs/:id/approve
+- [x] PATCH /admin/labs/:id/reject
+- [x] GET /admin/pending/insurance
+- [x] PATCH /admin/insurance/:id/approve
+- [x] PATCH /admin/insurance/:id/reject
+- [x] GET /admin/users
+- [x] GET /admin/logs
+- [x] GET /admin/statistics
+- [x] POST /admin/government-accounts
+- [x] POST /admin/emergency-access/:id/approve
+
+### Government APIs
+- [x] POST /government/health-camps
+- [x] GET /government/health-camps
+- [x] POST /government/medicine-distribution
+- [x] GET /government/medicine-distribution
+- [x] GET /government/analytics
+- [x] GET /government/audit-logs
+- [x] GET /government/emergency-logs
+
+---
+
+## Phase 5: IPFS + Encryption Service
+- [x] File encryption service (AES-256 per-record key)
+- [x] Pinata upload service
+- [x] CID storage in database
+- [x] Key distribution on access approval
+- [x] File download + decryption service
+
+---
+
+## Phase 6: Blockchain Integration (ethers.js)
+- [x] Contract instances setup
+- [x] Identity registration (patient, doctor, lab, insurance, government)
+- [x] Record hash storage
+- [x] Access permission logging
+- [x] Access revocation logging
+- [x] Emergency access logging
+- [x] Claim audit logging
+- [x] Medicine distribution confirmation logging
+- [x] Meta-transaction relayer for gas abstraction
+
+---
+
+## Phase 7: Notification System
+- [x] Notification creation service (triggered on events)
+- [x] Mark as read / archived API
+- [x] Frontend notification bell + panel
+
+---
+
+## Phase 8: Frontend Dashboards
+
+### Shared
+- [x] Login page (all roles)
+- [x] Registration pages (per role)
+- [x] Wallet connect component
+- [/] Notification panel
+
+### Patient Dashboard
+- [x] Health Summary
+- [x] Medical Records
+- [x] Doctor Appointments
+- [x] Access Requests
+- [x] Lab Tests
+- [x] Insurance Claims
+- [x] Government Health Camps
+- [x] Medicine Confirmations
+- [x] Emergency Access Logs
+- [x] Profile Settings
+
+### Doctor Dashboard
+- [x] Patient Search
+- [x] Access Requests
+- [x] Approved Patients
+- [x] Consultations
+- [x] Lab Test Orders
+- [x] Lab Results
+- [x] Appointment Schedule
+- [x] Emergency Access
+- [x] Profile Settings
+
+### Lab Dashboard
+- [x] Incoming Test Orders
+- [x] Accepted Tests
+- [x] Active Tests
+- [x] Upload Test Results
+- [x] Completed Reports
+- [x] Lab Profile
+
+### Insurance Dashboard
+- [x] Claim Requests
+- [x] Claim Review
+- [x] Record Access Requests
+- [x] Approved Claims
+- [x] Rejected Claims
+- [x] Insurance Analytics
+- [x] Company Profile
+
+### Admin Dashboard
+- [x] Doctor Approval Requests
+- [x] Lab Approval Requests
+- [x] Insurance Approval Requests
+- [x] Registered Users
+- [x] System Activity Logs
+- [x] Government Accounts
+- [x] Security & Role Management
+- [x] System Statistics
+
+### Government Dashboard
+- [x] Health Camps Management
+- [x] Medicine Distribution
+- [x] Public Health Analytics
+- [x] System Audit Logs
+- [x] Emergency Activity Monitoring
+- [x] Government Profile
+
+---
+
+## Phase 9: Emergency Access System
+- [x] Emergency access request flow
+- [x] Second approval request (second doctor / admin)
+- [x] 5-minute timeout fallback
+- [x] Auto-grant with audit flag
+- [x] 6-hour access window with expiry tracking
+- [x] Blockchain logging (approvalMode: manual / timeout)
+
+---
+
+## Phase 10: Testing & Verification
+- [ ] Test all auth flows (register, login, wallet connect)
+- [ ] Test patient access permission flows
+- [ ] Test doctor access request + approval
+- [ ] Test lab order + report upload
+- [ ] Test insurance claim flow
+- [ ] Test health camp + medicine distribution
+- [ ] Test emergency access (manual + timeout)
+- [ ] Verify blockchain events logged correctly
+- [ ] Verify IPFS upload + hash verification

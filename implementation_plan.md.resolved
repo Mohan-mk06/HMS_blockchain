@@ -1,0 +1,499 @@
+# Patient-Controlled Healthcare System — Implementation Plan
+
+A blockchain-assisted healthcare platform where patients own their medical data, 
+and all stakeholders (doctors, labs, insurance, government) interact via permission-based access. 
+Medical files are stored on IPFS (Pinata), operational data in MongoDB, and audit/identity data on blockchain (Solidity).
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Vite + React + shadcn/ui + Tailwind CSS |
+| Backend | Node.js + Express.js |
+| Database | MongoDB (local) + Mongoose |
+| Blockchain | Solidity (Remix IDE → Remix VM) |
+| Blockchain Client | ethers.js (backend) |
+| IPFS Storage | Pinata |
+| Auth | JWT + MetaMask wallet |
+| Encryption | AES-256-GCM (per-record key) |
+| Dev Ports | Frontend :5173 · Backend :5000 |
+
+---
+
+## Proposed Folder Structure
+
+```
+Blockchain-new(project)/
+├── frontend/                    # Vite + React
+│   ├── src/
+│   │   ├── pages/
+│   │   │   ├── auth/            # Login, Register (per role)
+│   │   │   ├── patient/         # 11 section dashboard
+│   │   │   ├── doctor/          # 9 section dashboard
+│   │   │   ├── lab/             # 6 section dashboard
+│   │   │   ├── insurance/       # 7 section dashboard
+│   │   │   ├── admin/           # 9 section dashboard
+│   │   │   └── government/      # 6 section dashboard
+│   │   ├── components/
+│   │   │   ├── shared/          # Navbar, NotificationBell, WalletConnect
+│   │   │   └── ui/              # shadcn/ui components
+│   │   ├── services/            # Axios API layer
+│   │   ├── context/             # AuthContext, WalletContext
+│   │   └── hooks/               # useWallet, useNotifications
+│   └── .env
+│
+├── backend/                     # Node.js + Express
+│   ├── controllers/             # Route handler logic
+│   ├── routes/                  # API routes per role
+│   ├── models/                  # Mongoose schemas (16 models)
+│   ├── middleware/              # JWT auth, RBAC, error handling
+│   ├── services/
+│   │   ├── ipfsService.js       # Pinata upload/download
+│   │   ├── encryptionService.js # AES-256 file encryption
+│   │   ├── blockchainService.js # ethers.js contract calls
+│   │   ├── walletService.js     # Custodial wallet generation
+│   │   ├── notificationService.js
+│   │   └── dhidService.js       # DHID generation
+│   ├── config/
+│   │   ├── db.js
+│   │   ├── contracts.js         # ABI + addresses
+│   │   └── pinata.js
+│   └── .env
+│
+├── contracts/                   # Solidity source
+│   ├── IdentityContract.sol
+│   ├── MedicalRecordContract.sol
+│   ├── AccessControlContract.sol
+│   ├── EmergencyAccessContract.sol
+│   └── ClaimAuditContract.sol
+│
+└── docs/
+    └── api-reference.md
+```
+
+---
+
+## Phase 1 — Project Scaffold
+
+### Actions
+- Initialize frontend with `npm create vite@latest frontend -- --template react`
+- Initialize backend with `npm init` + install express, mongoose, dotenv, jsonwebtoken, bcryptjs, ethers, axios, multer, cors
+- Install shadcn/ui + configure Tailwind in frontend
+- Create `.env` files for both layers
+
+### Backend `.env` Keys
+```
+PORT=5000
+MONGO_URI=mongodb://localhost:27017/healthcare
+JWT_SECRET=...
+ENCRYPTION_KEY=...       # Master backend encryption key
+PINATA_API_KEY=...
+PINATA_SECRET=...
+RELAYER_PRIVATE_KEY=...  # Platform wallet for gas
+CONTRACT_IDENTITY=...    # Deployed contract addresses
+CONTRACT_RECORDS=...
+CONTRACT_ACCESS=...
+CONTRACT_EMERGENCY=...
+CONTRACT_CLAIMS=...
+PROVIDER_URL=http://127.0.0.1:8545
+```
+
+---
+
+## Phase 2 — Smart Contracts
+
+Five modular contracts deployed via Remix IDE to Remix VM (local blockchain).
+
+---
+
+### [NEW] [IdentityContract.sol](file:///c:/Users/gavut/Documents/Blockchain-new(project)/contracts/IdentityContract.sol)
+
+Stores wallet-to-role-to-DHID mapping.
+
+```
+Events: PatientRegistered, DoctorApproved, LabApproved, InsuranceApproved, GovernmentRegistered
+Functions:
+  registerPatient(address wallet, string dhid)
+  registerDoctor(address wallet, string name)
+  registerLab(address wallet, string name)
+  registerInsurance(address wallet, string name)
+  registerGovernment(address wallet, string dept)
+  getRole(address wallet) → string
+```
+
+---
+
+### [NEW] [MedicalRecordContract.sol](file:///c:/Users/gavut/Documents/Blockchain-new(project)/contracts/MedicalRecordContract.sol)
+
+Stores immutable record hashes.
+
+```
+Events: RecordUploaded
+Functions:
+  uploadRecord(string recordId, string patientDHID, address uploader, bytes32 fileHash)
+  getRecord(string recordId) → (patientDHID, uploader, fileHash, timestamp)
+  verifyRecord(string recordId, bytes32 hash) → bool
+```
+
+---
+
+### [NEW] [AccessControlContract.sol](file:///c:/Users/gavut/Documents/Blockchain-new(project)/contracts/AccessControlContract.sol)
+
+Logs permissions granted and revoked.
+
+```
+Events: AccessGranted, AccessRevoked
+Functions:
+  grantAccess(address requester, address patient, string scope, uint256 expiresAt)
+  revokeAccess(address requester, address patient)
+  hasAccess(address requester, address patient) → bool
+```
+
+---
+
+### [NEW] [EmergencyAccessContract.sol](file:///c:/Users/gavut/Documents/Blockchain-new(project)/contracts/EmergencyAccessContract.sol)
+
+Logs all emergency access events with approval mode.
+
+```
+Events: EmergencyAccessUsed
+Functions:
+  logEmergencyAccess(address doctor, address patient, string reason, 
+                     string approvalMode, uint256 timestamp)
+  getEmergencyLogs(address patient) → EmergencyEvent[]
+```
+
+---
+
+### [NEW] [ClaimAuditContract.sol](file:///c:/Users/gavut/Documents/Blockchain-new(project)/contracts/ClaimAuditContract.sol)
+
+Logs insurance claim decisions and medicine distribution confirmations.
+
+```
+Events: ClaimReviewed, ClaimApproved, ClaimRejected, MedicineDistributionConfirmed
+Functions:
+  logClaimDecision(string claimId, address insurer, address patient, string status)
+  logMedicineDistribution(address patient, address govt, string medicine, uint quantity)
+```
+
+---
+
+## Phase 3 — Database Models (MongoDB)
+
+16 Mongoose collections:
+
+| Model | Key Fields |
+|---|---|
+| **User** | email, passwordHash, role, walletAddress, status, approvalStatus |
+| **Patient** | dhid, name, dob, gender, phone, bloodGroup, allergies, conditions, emergencyContact |
+| **PatientWallet** | patientDHID, walletAddress, encryptedPrivateKey |
+| **Doctor** | licenseNumber, specialization, hospitals[], availability[] |
+| **Lab** | labName, labType, licenseNumber, address |
+| **Insurance** | companyName, licenseNumber |
+| **Admin** | adminId |
+| **Government** | department, region |
+| **Appointment** | appointmentId, patientDHID, doctorId, date, time, status, reason, type(walkin/booked) |
+| **MedicalRecord** | recordId, patientDHID, fileCID, encryptedKey, fileHash, recordType, uploaderWallet |
+| **AccessRequest** | requesterWallet, requesterRole, patientDHID, scope, status, expiresAt, encryptedKeyForRequester |
+| **LabOrder** | orderId, patientDHID, doctorId, labId, testName, status, appointmentDate |
+| **InsuranceClaim** | claimId, patientDHID, insuranceId, amount, relatedRecordIds, status, paymentStatus |
+| **HealthCamp** | campName, treatmentType, location, date, capacity, medicinesAvailable, registrations[] |
+| **MedicineDistribution** | patientDHID, campId, medicineName, quantity, distributedBy, status, distributionType |
+| **Notification** | userId, type, message, status, timestamp |
+| **EmergencyAccessLog** | doctorWallet, patientWallet, reason, approvalMode, hospitalName, accessGrantedAt, accessExpiresAt |
+
+---
+
+## Phase 4 — Backend APIs
+
+### Auth Routes (`/api/auth`)
+
+| Method | Route | Description |
+|---|---|---|
+| POST | `/register` | Register any role (role in body) |
+| POST | `/login` | Email + password → JWT |
+| POST | `/connect-wallet` | Link MetaMask wallet to account |
+
+### Patient Routes (`/api/patient`)
+All protected by `auth + role:patient` middleware.
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/profile` | Get patient profile + DHID |
+| GET | `/health-summary` | Summary: blood group, allergies, last visit |
+| GET | `/records` | All medical records |
+| GET | `/appointments` | All appointments |
+| POST | `/appointments` | Book new appointment |
+| PATCH | `/appointments/:id` | Cancel / reschedule |
+| GET | `/access-requests` | Incoming access requests |
+| PATCH | `/access-requests/:id/respond` | Approve / reject |
+| GET | `/lab-orders` | Lab test requests from doctors |
+| PATCH | `/lab-orders/:id/select-lab` | Patient selects a lab |
+| GET | `/insurance-claims` | Patient's claims |
+| POST | `/insurance-claims` | Submit new claim |
+| GET | `/notifications` | All notifications |
+| PATCH | `/notifications/:id/read` | Mark as read |
+| GET | `/health-camps` | Available camps |
+| POST | `/health-camps/:id/register` | Register for camp |
+| GET | `/medicine-confirmations` | Pending confirmations |
+| PATCH | `/medicine-confirmations/:id/respond` | Confirm / reject |
+| GET | `/emergency-logs` | Emergency access history |
+| PATCH | `/profile` | Update editable fields |
+
+### Doctor Routes (`/api/doctor`)
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/patients/search` | Search by DHID |
+| POST | `/access-requests` | Request record access |
+| GET | `/access-requests` | My sent access requests |
+| POST | `/consultations` | Create consultation + upload to IPFS |
+| GET | `/consultations` | All consultations |
+| POST | `/lab-orders` | Order lab test |
+| GET | `/lab-orders` | All lab orders |
+| GET | `/lab-results` | View completed lab reports |
+| GET | `/appointments` | Schedule |
+| PATCH | `/appointments/:id/status` | Confirm / cancel / complete |
+| POST | `/availability` | Set availability slots |
+| GET | `/availability` | Get availability slots |
+| POST | `/emergency-access` | Request emergency access |
+
+### Lab Routes (`/api/lab`)
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/orders` | Incoming test orders |
+| PATCH | `/orders/:id/accept` | Accept order |
+| PATCH | `/orders/:id/reject` | Reject order |
+| PATCH | `/orders/:id/schedule` | Schedule appointment |
+| PATCH | `/orders/:id/process` | Mark as processing |
+| POST | `/orders/:id/upload-report` | Upload report → IPFS → blockchain |
+| GET | `/reports` | Completed reports |
+
+### Insurance Routes (`/api/insurance`)
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/claims` | All claims submitted to company |
+| POST | `/access-requests` | Request patient record access |
+| GET | `/claims/:id/records` | View records for approved claim |
+| PATCH | `/claims/:id/decision` | Approve / reject / under_review |
+| GET | `/analytics` | Claims statistics |
+
+### Admin Routes (`/api/admin`)
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/pending/doctors` | Doctors awaiting approval |
+| PATCH | `/doctors/:id/approve` | Approve → blockchain |
+| PATCH | `/doctors/:id/reject` | Reject |
+| GET | `/pending/labs` | Labs awaiting approval |
+| PATCH | `/labs/:id/approve` | Approve lab |
+| PATCH | `/labs/:id/reject` | Reject lab |
+| GET | `/pending/insurance` | Insurance companies awaiting approval |
+| PATCH | `/insurance/:id/approve` | Approve insurance |
+| PATCH | `/insurance/:id/reject` | Reject insurance |
+| GET | `/users` | All registered users |
+| PATCH | `/users/:id/status` | Activate / deactivate / suspend |
+| GET | `/logs` | System activity logs |
+| GET | `/statistics` | Platform stats |
+| POST | `/government-accounts` | Create government user |
+| POST | `/emergency-access/:id/approve` | Co-approve emergency access |
+
+### Government Routes (`/api/government`)
+
+| Method | Route | Description |
+|---|---|---|
+| POST | `/health-camps` | Create camp + notify patients |
+| GET | `/health-camps` | All camps |
+| POST | `/medicine-distribution` | Record distribution |
+| GET | `/medicine-distribution` | All distributions |
+| GET | `/analytics` | Anonymized health stats |
+| GET | `/audit-logs` | System + blockchain event logs |
+| GET | `/emergency-logs` | Emergency access monitoring |
+
+---
+
+## Phase 5 — IPFS + Encryption Service
+
+### File Upload Flow
+```
+Client sends file
+↓
+multer parses multipart/form-data
+↓
+encryptionService.encrypt(file) → { encryptedBuffer, encryptionKey, iv }
+↓
+ipfsService.upload(encryptedBuffer) → { cid }
+↓
+Hash the original file → fileHash (bytes32)
+↓
+Store in MongoDB: { fileCID: cid, encryptedKey, fileHash }
+↓
+blockchainService.uploadRecord(recordId, patientDHID, uploaderWallet, fileHash)
+```
+
+### Key Distribution on Access Approval
+```
+Patient approves access request
+↓
+encryptionService.decryptRecordKey(encryptedKey)
+↓
+Re-encrypt key for requester wallet
+↓
+Store encryptedKeyForRequester in AccessRequest document
+↓
+Doctor uses this key to decrypt file from IPFS
+```
+
+---
+
+## Phase 6 — Blockchain Integration (ethers.js)
+
+Backend `blockchainService.js` creates contract instances using ABI + address from config.
+
+All transactions signed by **relayer wallet** (platform pays gas).
+
+Key functions called by backend:
+- `identityContract.registerPatient(wallet, dhid)` → on patient registration
+- `identityContract.registerDoctor(wallet, name)` → on admin approval
+- `recordContract.uploadRecord(...)` → on any file upload
+- `accessContract.grantAccess(...)` → on patient approval of access request
+- `accessContract.revokeAccess(...)` → on patient revoke
+- `emergencyContract.logEmergencyAccess(...)` → on emergency grant
+- `claimContract.logClaimDecision(...)` → on insurance decision
+- `claimContract.logMedicineDistribution(...)` → on patient medicine confirmation
+
+---
+
+## Phase 7 — Notification System
+
+`notificationService.createNotification(userId, type, message)` is called after every major event.
+
+| Trigger Event | Notified User |
+|---|---|
+| Doctor sends access request | Patient |
+| Patient approves/rejects access | Doctor |
+| Lab accepts test order | Patient |
+| Lab uploads report | Patient + Doctor |
+| Claim status changes | Patient |
+| Health camp created | All patients |
+| Medicine distribution created | Patient |
+| Emergency access used | Patient (post-event) |
+
+---
+
+## Phase 8 — Frontend Dashboards
+
+### Shared Layout
+- Sidebar navigation (role-specific links)
+- Top bar with user info + NotificationBell + WalletConnect button
+- shadcn/ui components: Card, Table, Dialog, Badge, Button, Input, Select
+
+### Patient Dashboard Pages
+| Page | Key Components |
+|---|---|
+| Health Summary | Stat cards (DHID, blood group, allergies), upcoming appointment card |
+| Medical Records | Searchable table, download button, record type badge |
+| Appointments | Calendar view + status badges, book/cancel/reschedule actions |
+| Access Requests | Request cards with Approve/Reject buttons, status timeline |
+| Lab Tests | Test order list, lab selector dialog |
+| Insurance Claims | Claim form, status tracker |
+| Health Camps | Camp cards with register button |
+| Medicine Confirmations | Confirm/Reject card per item |
+| Emergency Logs | Read-only log table |
+| Profile Settings | Editable fields form |
+
+### Doctor Dashboard Pages
+| Page | Key Components |
+|---|---|
+| Patient Search | DHID search bar → limited patient card |
+| Access Requests | Sent requests list + status |
+| Approved Patients | List of currently accessible patients |
+| Consultations | Create consultation form with IPFS upload |
+| Lab Test Orders | Order form, order table |
+| Lab Results | Result viewer with hash verification badge |
+| Appointment Schedule | Week view, confirm/cancel actions |
+| Emergency Access | Emergency form with reason + DHID input |
+
+### Lab / Insurance / Admin / Government
+Each has dashboard pages matching their specification sections above, with data tables, action buttons, and status badges.
+
+---
+
+## Phase 9 — Emergency Access System
+
+### Flow Implementation
+```
+Doctor POST /doctor/emergency-access { patientDHID, reason, hospitalName }
+↓
+Backend creates EmergencyAccessLog { status: pending_approval }
+↓
+Notification sent to all admins + online doctors
+↓
+Wait for second approval (POST /admin/emergency-access/:id/approve)
+OR
+5-minute cron timer fires → auto-grant with approvalMode: "timeout"
+↓
+Access granted (EmergencyAccessLog updated)
+↓
+Blockchain: emergencyContract.logEmergencyAccess(...)
+↓
+After 6 hours: cron job revokes access automatically
+↓
+Patient notified via notification
+```
+
+---
+
+## Phase 10 — Verification Plan
+
+> [!NOTE]
+> Since this is a functional-delivery build, verification is manual via browser and Postman. No automated test suite is required in the initial phase.
+
+### Manual Verification Steps
+
+#### 1. Auth Flow
+- Register as Patient → Login → Confirm DHID generated → Connect MetaMask
+- Register as Doctor → Login → Confirm `pending_approval` status
+- Admin approves Doctor → Doctor logs in successfully
+
+#### 2. Patient Access Control Flow
+- Doctor searches patient by DHID → sees limited info
+- Doctor sends access request → Patient sees notification → Patient approves
+- Doctor now sees full records
+
+#### 3. Lab Order Flow
+- Doctor orders CBC test → Patient receives notification
+- Patient selects lab → Lab receives order → Lab accepts
+- Lab uploads report → Report appears in Patient + Doctor dashboard
+
+#### 4. Insurance Claim Flow
+- Patient submits claim → Insurance requests record access
+- Patient approves → Insurance reviews + approves claim
+
+#### 5. Government Flow
+- Government creates health camp → Patient receives notification + registers
+- Government records medicine distribution → Patient confirms → Blockchain logged
+
+#### 6. Emergency Access Flow (Manual Approval)
+- Doctor submits emergency request → Admin approves → Access granted
+- Verify EmergencyAccessLog on dashboard
+
+#### 7. Emergency Access Flow (Timeout)
+- Doctor submits emergency request → Wait 5 minutes without approval
+- Verify access auto-granted with `approvalMode: timeout`
+- Verify blockchain event logged
+
+#### 8. IPFS + Blockchain Verification
+- Upload a consultation document
+- Verify CID appears in database
+- Verify fileHash appears in MedicalRecordContract via Remix IDE
+- Download and verify file decrypts correctly
+
+#### 9. Postman Collection
+- Test all API endpoints directly
+- Verify JWT required on all protected routes
+- Verify role guard rejects wrong role access
